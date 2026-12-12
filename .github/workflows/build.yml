@@ -27,6 +27,13 @@ jobs:
         with:
           persist-credentials: false
 
+      # flutter-action распаковывает Flutter утилитой unzip из Git Bash, а в образе Windows её больше нет
+      # («unzip: command not found», код 127).
+      - name: unzip для установки Flutter
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
