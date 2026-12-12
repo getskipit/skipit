@@ -107,7 +107,8 @@ void main() {
     ]);
     final s = SingboxConfig.build(settings: settings, routing: routing, apps: apps, serverDomains: ['t.com']);
     final rules = (s['route'] as Map)['rules'] as List;
-    expect(rules.any((r) => (r as Map)['process_name']?.contains('Telegram.exe') == true), isTrue);
+    final patterns = [for (final r in rules) ...?((r as Map)['process_path_regex'] as List?)];
+    expect(patterns, contains(r'(?i)\\Telegram\.exe$'));
   });
 
   test('Программа с само-обновлением добавляется папкой, а не путём к версии', () {
@@ -159,7 +160,7 @@ void main() {
         settings: AppSettings(), routing: RoutingProfile.global(), apps: rules, serverDomains: const []);
     final rule = ((s['route'] as Map)['rules'] as List).firstWhere((r) => (r as Map)['process_path_regex'] != null) as Map;
     // sing-box понимает пометку (?i) «без учёта регистра», Dart — нет: здесь она задаётся отдельно.
-    final pattern = (rule['process_path_regex'] as List).single as String;
+    final pattern = (rule['process_path_regex'] as List).first as String;
     expect(pattern, startsWith('(?i)'));
     final regex = RegExp(pattern.substring(4), caseSensitive: false);
     expect(regex.hasMatch(r'C:\Users\user\AppData\Local\Discord\app-1.0.9999\Discord.exe'), isTrue);

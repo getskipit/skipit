@@ -41,24 +41,24 @@ class SingboxConfig {
     return {'type': 'udp', 'tag': tag, 'server': address, if (detour != null) 'detour': detour};
   }
 
+  /// Правило по программам. Всё сравнивается без учёта регистра, как в Windows и как у посредника DNS
+  /// службы (dns_split.cpp): `process_name` и `process_path` в sing-box сравнивают строку точно, и имя,
+  /// набранное вручную («telegram»), или путь из реестра в другом регистре молча не совпадали —
+  /// программа шла мимо правила.
   static Map<String, dynamic> _processMatch(List<String> matches) {
-    final names = <String>[];
-    final paths = <String>[];
     final regex = <String>[];
     for (final m in matches) {
+      final win = m.replaceAll('/', '\\');
       if (m.endsWith('/')) {
-        regex.add('(?i)^${RegExp.escape(m.replaceAll('/', '\\'))}');
+        regex.add('(?i)^${RegExp.escape(win)}');
       } else if (m.contains('/')) {
-        paths.add(m.replaceAll('/', '\\'));
+        regex.add('(?i)^${RegExp.escape(win)}\$');
       } else {
-        names.add(m.toLowerCase().endsWith('.exe') ? m : '$m.exe');
+        final name = m.toLowerCase().endsWith('.exe') ? m : '$m.exe';
+        regex.add('(?i)\\\\${RegExp.escape(name)}\$');
       }
     }
-    return {
-      if (names.isNotEmpty) 'process_name': names,
-      if (paths.isNotEmpty) 'process_path': paths,
-      if (regex.isNotEmpty) 'process_path_regex': regex,
-    };
+    return {if (regex.isNotEmpty) 'process_path_regex': regex};
   }
 
   static Map<String, dynamic> build({
@@ -132,7 +132,10 @@ class SingboxConfig {
           _dnsServer('bootstrap', 'tcp://${XrayConfig.bootstrapDns(settings).first}'),
         ],
         'rules': dnsRules,
-        'final': finalOutbound == 'proxy' ? 'remote' : 'local',
+        // С посредником службы все запросы идут к нему: он сам выбирает DNS по программе. Иначе в режиме
+        // «только выбранные» запросы уходили бы местному DNS мимо посредника, и программы из списка
+        // получали бы адреса местного DNS — а закрытые сайты у него подменены или не находятся.
+        'final': dnsSplitPort != null || finalOutbound == 'proxy' ? 'remote' : 'local',
         'strategy': ipv6 ? 'prefer_ipv4' : 'ipv4_only',
       },
       'inbounds': [
