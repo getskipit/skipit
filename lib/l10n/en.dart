@@ -399,6 +399,10 @@ const en = <String, String>{
   'Предупреждение: в Windows выключен IPv6 — адаптер VPN поднят без него': 'Warning: IPv6 is turned off in Windows — the VPN adapter was brought up without it',
   'Предупреждение: Windows не включила адаптер VPN за 4 с — перезапускаю sing-box и пробую ещё раз': 'Warning: Windows didn\'t enable the VPN adapter within 4 s — restarting sing-box and trying again',
   'Ошибка подключения: {0}': 'Connection error: {0}',
+  'Предупреждение: DNS по программам не ответил — переподключаюсь без него. Программы мимо VPN '
+          'получают адреса, найденные через VPN':
+      'Warning: per-app DNS didn\'t answer — reconnecting without it. Apps that bypass the VPN get addresses '
+          'found through the VPN',
   'Предупреждение: служба SkipIt не включила DNS по программам ({0}) — программы мимо VPN '
           'получают адреса, найденные через VPN':
       'Warning: the SkipIt service didn\'t enable per-app DNS ({0}) — apps that bypass the VPN get addresses '

@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/core_manager.dart';
 import '../core/dns_check.dart';
+import '../core/dns_ping.dart';
 import '../core/kill_switch.dart';
 import '../core/line_check.dart';
 import '../core/link_parser.dart';
@@ -2323,6 +2324,10 @@ class AppState extends ChangeNotifier {
   /// Служба держит посредника DNS по программам (см. connect).
   bool _dnsSplit = false;
 
+  /// Отпечаток правил по программам (AppRules.signature), при которых DNS по программам не ответил на
+  /// пробный запрос: с ними посредник больше не включается, пока правила не изменятся (см. _connect).
+  String? _dnsSplitBrokenFor;
+
   /// Свободен ли локальный порт UDP.
   static Future<bool> _udpFree(int port) async {
     try {
@@ -2534,7 +2539,11 @@ class AppState extends ChangeNotifier {
       // далёкий, а то и закрытый для прямых подключений), остальным — DNS ядра, как раньше.
       final splitMatches = appRules.enabledMatches;
       int? splitPort, splitRemote, splitLocal;
-      final split = usesTun && appRules.mode != AppRoutingMode.off && splitMatches.isNotEmpty;
+      // С этими же правилами посредник уже не ответил на пробный запрос — не включаем его снова (см. ниже).
+      final split = usesTun &&
+          appRules.mode != AppRoutingMode.off &&
+          splitMatches.isNotEmpty &&
+          _dnsSplitBrokenFor != appRules.signature;
       // С правами администратора ядра запускает сама программа, но посредника всё равно держит служба.
       if (split && !viaService) {
         final version = await ServiceClient.hello();
@@ -2812,6 +2821,18 @@ class AppState extends ChangeNotifier {
           tunFailed = true;
           throw CoreException(_tunFailure('sing-box'));
         }
+      }
+      _checkCancel();
+      // С посредником DNS всего компьютера идёт ядро → служба → ядро. Если какое-то звено молчит (так было у
+      // пользователя: стоило добавить программу — пропадал весь интернет), адреса не находит никто. Пробный
+      // запрос идёт тем же путём, через адаптер; нет ответа — сразу после подключения переподключаемся без
+      // посредника, как до DNS по программам. Правила по программам при этом действуют.
+      if (_dnsSplit && !await DnsPing.answers(InternetAddress(XrayConfig.tunDns))) {
+        _checkCancel();
+        _dnsSplitBrokenFor = appRules.signature;
+        _reconnectWhenUp = true;
+        log.add('app', tr('Предупреждение: DNS по программам не ответил — переподключаюсь без него. Программы мимо VPN '
+            'получают адреса, найденные через VPN'));
       }
       _checkCancel();
       if (settings.mode == ConnectionMode.systemProxy || settings.mode == ConnectionMode.mixed) {
